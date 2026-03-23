@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Volume Control Settings</title>
+<style>
+	body {
+		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+		font-size: 13px;
+		color: #ccc;
+		background: #2d2d2d;
+		margin: 0;
+		padding: 12px;
+	}
+	.field {
+		margin-bottom: 12px;
+	}
+	label {
+		display: block;
+		margin-bottom: 4px;
+		font-weight: 600;
+		color: #eee;
+	}
+	.hint {
+		font-size: 11px;
+		color: #888;
+		margin-top: 2px;
+	}
+	input[type="text"],
+	input[type="number"],
+	select {
+		width: 100%;
+		padding: 6px 8px;
+		border: 1px solid #555;
+		border-radius: 4px;
+		background: #3a3a3a;
+		color: #eee;
+		font-size: 13px;
+		box-sizing: border-box;
+	}
+	input:focus, select:focus {
+		outline: none;
+		border-color: #0a84ff;
+	}
+</style>
+</head>
+<body>
+	<div class="field">
+		<label for="sink_id">Sink ID</label>
+		<input type="text" id="sink_id" placeholder="@DEFAULT_AUDIO_SINK@" />
+		<div class="hint">Leave empty for default sink. To find IDs, run:<br/>
+			<code>wpctl status</code> — look under <b>Sinks</b>, the number on the left is the ID (e.g. <code>52</code>, <code>135</code>). The <code>*</code> marks the default.</div>
+	</div>
+
+	<div class="field">
+		<label for="step">Volume Step (%)</label>
+		<input type="number" id="step" min="1" max="25" value="5" />
+		<div class="hint">Percentage change per encoder tick.</div>
+	</div>
+
+	<div class="field">
+		<label for="max_volume">Max Volume (%)</label>
+		<input type="number" id="max_volume" min="10" max="150" value="100" />
+	</div>
+
+	<div class="field">
+		<label for="backend">Audio Backend</label>
+		<select id="backend">
+			<option value="auto">Auto-detect</option>
+			<option value="wpctl">wpctl (PipeWire)</option>
+			<option value="pactl">pactl (PulseAudio)</option>
+		</select>
+	</div>
+
+	<div class="field">
+		<label for="long_press_command">Long Press Command</label>
+		<input type="text" id="long_press_command" placeholder="e.g. pavucontrol" />
+		<div class="hint">Shell command to run on long press. Leave empty to disable.</div>
+	</div>
+
+<script>
+	let ws;
+	let context;
+	let currentSettings = {};
+
+	const FIELDS = ["sink_id", "step", "max_volume", "backend", "long_press_command"];
+
+	// OpenDeck sends connection info via postMessage, not URL params
+	window.addEventListener("message", (evt) => {
+		if (!evt.data || evt.data.event !== "connect") return;
+
+		const [wsPort, piUuid, registerEvent, _pluginInfo, actionInfo] = evt.data.payload;
+		context = actionInfo?.context || piUuid || "";
+
+		// Load initial settings from actionInfo
+		const initialSettings = actionInfo?.payload?.settings || {};
+		if (Object.keys(initialSettings).length > 0) {
+			currentSettings = initialSettings;
+			loadSettings(currentSettings);
+		}
+
+		// Connect WebSocket
+		ws = new WebSocket(`ws://127.0.0.1:${wsPort}`);
+		ws.onopen = () => {
+			ws.send(JSON.stringify({
+				event: registerEvent,
+				uuid: piUuid
+			}));
+			ws.send(JSON.stringify({
+				event: "getSettings",
+				context: context
+			}));
+		};
+		ws.onmessage = (msg) => {
+			const data = JSON.parse(msg.data);
+			if (data.event === "didReceiveSettings") {
+				currentSettings = data.payload?.settings || {};
+				loadSettings(currentSettings);
+			}
+		};
+	});
+
+	function loadSettings(settings) {
+		for (const field of FIELDS) {
+			const el = document.getElementById(field);
+			if (el && settings[field] !== undefined) {
+				el.value = settings[field];
+			}
+		}
+	}
+
+	function saveSettings() {
+		const settings = {};
+		for (const field of FIELDS) {
+			const el = document.getElementById(field);
+			if (!el) continue;
+			if (el.type === "number") {
+				settings[field] = parseInt(el.value, 10) || 0;
+			} else {
+				settings[field] = el.value;
+			}
+		}
+		currentSettings = settings;
+		if (ws && ws.readyState === WebSocket.OPEN) {
+			ws.send(JSON.stringify({
+				event: "setSettings",
+				context: context,
+				payload: settings
+			}));
+		}
+	}
+
+	let debounceTimer;
+	function debouncedSave() {
+		clearTimeout(debounceTimer);
+		debounceTimer = setTimeout(saveSettings, 300);
+	}
+
+	for (const field of FIELDS) {
+		const el = document.getElementById(field);
+		if (el) {
+			el.addEventListener("change", saveSettings);
+			el.addEventListener("input", debouncedSave);
+		}
+	}
+</script>
+</body>
+</html>

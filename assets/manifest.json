@@ -1,0 +1,38 @@
+{
+	"Name": "Rotary Volume",
+	"Description": "Control audio volume and mute via rotary encoder using PipeWire/PulseAudio",
+	"Author": "babs",
+	"Version": "0.1.0",
+	"Icon": "icons/plugin",
+	"Category": "Audio",
+	"SDKVersion": 2,
+	"OS": [
+		{ "Platform": "linux" }
+	],
+	"CodePathLin": "rotary-volume-x86_64-unknown-linux-gnu",
+	"CodePaths": {
+		"x86_64-unknown-linux-gnu": "rotary-volume-x86_64-unknown-linux-gnu",
+		"aarch64-unknown-linux-gnu": "rotary-volume-aarch64-unknown-linux-gnu"
+	},
+	"Actions": [
+		{
+			"UUID": "info.degois.damien.opendeck.plugins.rotary-volume",
+			"Name": "Rotary Volume",
+			"Icon": "icons/volume",
+			"Tooltip": "Control audio volume and mute for a PipeWire/PulseAudio sink",
+			"Controllers": ["Encoder"],
+			"SupportedInMultiActions": false,
+			"PropertyInspectorPath": "propertyInspector/volume.html",
+			"States": [
+				{ "Image": "icons/volume" }
+			],
+			"Encoder": {
+				"TriggerDescription": {
+					"Rotate": "Volume Up/Down",
+					"Push": "Mute Toggle",
+					"LongTouch": "Custom Command"
+				}
+			}
+		}
+	]
+}
